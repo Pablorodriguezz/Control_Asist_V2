@@ -2496,6 +2496,7 @@ async function mostrarDiasRestantes(anioOverride) {
             e.target.reset();
             calendario.refetchEvents();
             mostrarDiasRestantes(anioAsignado);
+            cargarPendientes();
           } catch (error) {
             Swal.fire("Error", `No se pudo asignar: ${error.message}`, "error");
           }
@@ -2635,6 +2636,9 @@ async function mostrarDiasRestantes(anioOverride) {
         document
           .getElementById("btnImprimirPendientes")
           .addEventListener("click", imprimirPendientes);
+        // Refrescar la tabla cada vez que se entra a la sección desde el menú
+        const navPendientes = document.querySelector('a[href="#vacaciones-pendientes"]');
+        if (navPendientes) navPendientes.addEventListener("click", () => cargarPendientes());
         document
           .getElementById("btnImprimirDiario")
           .addEventListener("click", imprimirInformeDiario);
