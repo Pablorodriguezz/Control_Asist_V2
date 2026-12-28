@@ -2363,7 +2363,7 @@
       }
       // En admin.html, dentro del <script>
 
-async function mostrarDiasRestantes() {
+async function mostrarDiasRestantes(anioOverride) {
     const usuarioId = document.getElementById("vacacionesUsuario").value;
     const infoSpan = document.getElementById("infoDiasRestantes");
     if (!usuarioId) {
@@ -2372,7 +2372,10 @@ async function mostrarDiasRestantes() {
         return;
     }
     const fechaIni = document.getElementById("fechaInicio").value;
-    const anio = fechaIni ? fechaIni.slice(0, 4) : new Date().getFullYear();
+    // anioOverride (string) se usa tras asignar, cuando ya se ha borrado la fecha
+    const anio = (typeof anioOverride === "string" && anioOverride)
+        ? anioOverride
+        : (fechaIni ? fechaIni.slice(0, 4) : new Date().getFullYear());
     try {
         const res = await fetch(
             `/api/usuarios/${usuarioId}/vacaciones-restantes?anio=${anio}`,
@@ -2489,9 +2492,10 @@ async function mostrarDiasRestantes() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.message);
             Swal.fire("¡Éxito!", "Vacaciones asignadas.", "success");
+            const anioAsignado = fechaInicio.slice(0, 4);
             e.target.reset();
             calendario.refetchEvents();
-            mostrarDiasRestantes();
+            mostrarDiasRestantes(anioAsignado);
           } catch (error) {
             Swal.fire("Error", `No se pudo asignar: ${error.message}`, "error");
           }
