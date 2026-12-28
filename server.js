@@ -1283,7 +1283,8 @@ app.post('/api/vacaciones', authenticateToken, async (req, res) => {
 app.get('/api/usuarios/:id/vacaciones-restantes', authenticateToken, async (req, res) => {
     if (req.user.rol !== 'admin' && req.user.rol !== 'gestor_vacaciones') return res.sendStatus(403);
     const { id } = req.params;
-    const anioActual = new Date().getFullYear();
+    // El saldo depende del año de las vacaciones que se asignan (por defecto, el año actual)
+    const anioActual = parseInt(req.query.anio, 10) || new Date().getFullYear();
     try {
         const diasTotales = await calcularBalance(id, anioActual);
         const sqlVacaciones = `SELECT fecha_inicio, fecha_fin FROM vacaciones WHERE usuario_id = $1 AND estado = 'aprobada' AND EXTRACT(YEAR FROM fecha_inicio) = $2`;

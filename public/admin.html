@@ -2397,17 +2397,18 @@ async function mostrarDiasRestantes() {
         window.vacationData = null;
         return;
     }
+    const fechaIni = document.getElementById("fechaInicio").value;
+    const anio = fechaIni ? fechaIni.slice(0, 4) : new Date().getFullYear();
     try {
         const res = await fetch(
-            `/api/usuarios/${usuarioId}/vacaciones-restantes`,
+            `/api/usuarios/${usuarioId}/vacaciones-restantes?anio=${anio}`,
             { headers: { Authorization: `Bearer ${token}` } }
         );
         const data = await res.json();
         if (!res.ok) throw new Error(data.message);
         window.vacationData = data;
-        
-        // --- LÍNEA MODIFICADA ---
-        infoSpan.innerHTML = `Disponibles (laborables): <span style="color: green;">${Math.floor(data.diasRestantes)}</span> / ${Math.floor(data.diasTotales)} (Gastados: ${data.diasGastados})`;
+
+        infoSpan.innerHTML = `Disponibles (laborables) ${anio}: <span style="color: green;">${Math.floor(data.diasRestantes)}</span> / ${Math.floor(data.diasTotales)} (Gastados: ${data.diasGastados})`;
 
     } catch (error) {
         infoSpan.textContent = "Error al calcular días.";
@@ -2781,6 +2782,8 @@ async function mostrarDiasRestantes() {
               fechaFinInput.value = fechaInicioSeleccionada;
             }
           }
+          // Recalcula el saldo con el año de la fecha elegida
+          mostrarDiasRestantes();
         });
         const manualRefreshBtn = document.getElementById("manualRefreshBtn");
         const refreshIcon = manualRefreshBtn.querySelector("i");

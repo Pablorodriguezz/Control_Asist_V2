@@ -207,12 +207,14 @@ function calcularDiasLaborables(fechaInicio, fechaFin) {
             const usuarioId = document.getElementById('vacacionesUsuario').value;
             const infoSpan = document.getElementById('infoDiasRestantes');
             if (!usuarioId) { infoSpan.textContent = ''; return; }
+            const fechaIni = document.getElementById('fechaInicio').value;
+            const anio = fechaIni ? fechaIni.slice(0, 4) : new Date().getFullYear();
             try {
-                const res = await fetch(`/api/usuarios/${usuarioId}/vacaciones-restantes`, { headers: { Authorization: `Bearer ${token}` } });
+                const res = await fetch(`/api/usuarios/${usuarioId}/vacaciones-restantes?anio=${anio}`, { headers: { Authorization: `Bearer ${token}` } });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message);
                 window.vacationData = data;
-                infoSpan.innerHTML = `Disponibles: <span style="color: green;">${Math.floor(data.diasRestantes)}</span> / ${Math.floor(data.diasTotales)} (Gastados: ${data.diasGastados})`;
+                infoSpan.innerHTML = `Disponibles ${anio}: <span style="color: green;">${Math.floor(data.diasRestantes)}</span> / ${Math.floor(data.diasTotales)} (Gastados: ${data.diasGastados})`;
             } catch (error) {
                 infoSpan.textContent = 'Error al calcular días.';
                 infoSpan.style.color = 'red';
@@ -291,6 +293,7 @@ document.getElementById('formVacaciones').addEventListener('submit', async (e) =
             inicializarCalendario();
             const fechaInicioInput = document.getElementById('fechaInicio'), fechaFinInput = document.getElementById('fechaFin');
             fechaInicioInput.addEventListener('change', () => {
+                mostrarDiasRestantes();
                 const fechaInicioSeleccionada = fechaInicioInput.value;
                 if (fechaInicioSeleccionada) {
                     fechaFinInput.value = fechaInicioSeleccionada;
