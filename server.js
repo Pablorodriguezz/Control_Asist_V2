@@ -34,9 +34,11 @@ const calcularBalance = async (usuarioId, anioActual) => {
     const resComp = await db.query('SELECT COALESCE(SUM(dias), 0)::int AS total FROM ajustes_dias WHERE usuario_id = $1', [usuarioId]);
     const compensatorios = resComp.rows[0].total || 0;
 
-    // Días arrastrados de años ANTERIORES (vacaciones no consumidas que no se pierden).
+    // Días arrastrados del AÑO ANTERIOR (vacaciones no consumidas que no se pierden).
+    // Solo el año inmediatamente anterior para que no se acumulen/multipliquen: cada
+    // año se vuelve a trasladar el saldo neto que quede (ver /api/arrastrar-vacaciones).
     const resArr = await db.query(
-        'SELECT COALESCE(SUM(dias), 0)::float AS total FROM vacaciones_arrastre WHERE usuario_id = $1 AND anio_origen < $2',
+        'SELECT COALESCE(SUM(dias), 0)::float AS total FROM vacaciones_arrastre WHERE usuario_id = $1 AND anio_origen = $2 - 1',
         [usuarioId, anioActual]);
     const arrastrados = parseFloat(resArr.rows[0].total) || 0;
 
