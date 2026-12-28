@@ -33,7 +33,14 @@ const calcularBalance = async (usuarioId, anioActual) => {
     // Días compensatorios = suma del historial de ajustes (no caducan).
     const resComp = await db.query('SELECT COALESCE(SUM(dias), 0)::int AS total FROM ajustes_dias WHERE usuario_id = $1', [usuarioId]);
     const compensatorios = resComp.rows[0].total || 0;
-    const diasTotales = diasAnualesBase + compensatorios;
+
+    // Días arrastrados de años ANTERIORES (vacaciones no consumidas que no se pierden).
+    const resArr = await db.query(
+        'SELECT COALESCE(SUM(dias), 0)::float AS total FROM vacaciones_arrastre WHERE usuario_id = $1 AND anio_origen < $2',
+        [usuarioId, anioActual]);
+    const arrastrados = parseFloat(resArr.rows[0].total) || 0;
+
+    const diasTotales = diasAnualesBase + compensatorios + arrastrados;
     return diasTotales;
 };
 
@@ -790,6 +797,43 @@ app.get('/api/dias-pendientes-vacaciones', authenticateToken, async (req, res) =
     } catch (err) {
         console.error("Error en días pendientes:", err);
         res.status(500).json({ message: 'Error al calcular los días pendientes.' });
+    }
+});
+
+// Traslada los días pendientes de un año al saldo del año siguiente (y posteriores)
+app.post('/api/arrastrar-vacaciones', authenticateToken, async (req, res) => {
+    if (req.user.rol !== 'admin') return res.status(403).json({ message: 'Acceso denegado.' });
+    const anio = parseInt(req.body.anio, 10);
+    if (!anio) return res.status(400).json({ message: 'Falta el año.' });
+    try {
+        const { rows: empleados } = await db.query("SELECT id FROM usuarios WHERE rol = 'empleado'");
+        let trasladados = 0;
+        for (const emp of empleados) {
+            const total = await calcularBalance(emp.id, anio);
+            const { rows: vacs } = await db.query(
+                "SELECT fecha_inicio, fecha_fin FROM vacaciones WHERE usuario_id = $1 AND estado = 'aprobada' AND EXTRACT(YEAR FROM fecha_inicio) = $2",
+                [emp.id, anio]);
+            let cogidos = 0;
+            vacs.forEach(v => {
+                cogidos += calcularDiasLaborables(v.fecha_inicio.toISOString().split('T')[0], v.fecha_fin.toISOString().split('T')[0]);
+            });
+            const pendientes = parseFloat((total - cogidos).toFixed(1));
+            if (pendientes > 0) {
+                // anio_origen = anio: solo cuenta para años > anio, nunca para el propio año (no duplica)
+                await db.query(
+                    `INSERT INTO vacaciones_arrastre (usuario_id, anio_origen, dias) VALUES ($1, $2, $3)
+                     ON CONFLICT (usuario_id, anio_origen) DO UPDATE SET dias = EXCLUDED.dias, fecha = CURRENT_TIMESTAMP`,
+                    [emp.id, anio, pendientes]);
+                trasladados++;
+            } else {
+                // Si ya no quedan pendientes, elimina un arrastre previo de ese año
+                await db.query('DELETE FROM vacaciones_arrastre WHERE usuario_id = $1 AND anio_origen = $2', [emp.id, anio]);
+            }
+        }
+        res.json({ message: `Trasladados los días pendientes de ${anio} al saldo de ${anio + 1} (${trasladados} trabajador/es).` });
+    } catch (err) {
+        console.error("Error al arrastrar vacaciones:", err);
+        res.status(500).json({ message: 'Error al trasladar los días pendientes.' });
     }
 });
 

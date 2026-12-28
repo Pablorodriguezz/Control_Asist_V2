@@ -177,6 +177,19 @@ const init = async () => {
         }
         console.log('Tabla "ajustes_dias" asegurada.');
 
+        // Días de vacaciones no consumidos que se trasladan de un año al siguiente.
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS vacaciones_arrastre (
+                id SERIAL PRIMARY KEY,
+                usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+                anio_origen INTEGER NOT NULL,
+                dias NUMERIC(5,1) NOT NULL,
+                fecha TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(usuario_id, anio_origen)
+            );
+        `);
+        console.log('Tabla "vacaciones_arrastre" asegurada.');
+
         await pool.query(`
             CREATE TABLE IF NOT EXISTS nominas (
                 id SERIAL PRIMARY KEY,
