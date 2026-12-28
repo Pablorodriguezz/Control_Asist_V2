@@ -12,10 +12,10 @@ const crypto = require('crypto');
 
 // En server.js, pégalo después de la línea de 'crypto'
 
-// Año en que se empezó a llevar el control de vacaciones. El arrastre automático
-// NO va más atrás de este año (antes no había datos; si no, acumularía 20 días por
-// cada año previo y daría totales absurdos).
-const ANIO_INICIO_VACACIONES = 2025;
+// Primer año "limpio": el arrastre automático de días no consumidos empieza a
+// aplicarse del año SIGUIENTE a este en adelante. Con 2026, en 2026 cada trabajador
+// tiene solo sus días del año; lo que sobre de 2026 se arrastra a 2027, etc.
+const ANIO_INICIO_VACACIONES = 2026;
 
 // Días laborables (L-V) ya cogidos (vacaciones aprobadas) en un año concreto
 const diasGastadosEnAnio = async (usuarioId, anio) => {
