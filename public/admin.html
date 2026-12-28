@@ -288,8 +288,9 @@
         <section id="vacaciones-pendientes">
           <h2><i class="bi bi-hourglass-split"></i> Vacaciones pendientes por consumir</h2>
           <p style="color:#555;margin:0 0 12px;">
-            Días de vacaciones que a cada trabajador le quedan sin coger. Los datos
-            de años anteriores no se pierden: cambia el año para consultarlos.
+            Días de vacaciones que a cada trabajador le quedan sin coger. Los días no
+            consumidos se suman automáticamente al saldo del año siguiente. Cambia el
+            año para consultar otros años.
           </p>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:15px;">
             <label for="pendientesAnio" style="margin:0;">Año:</label>
@@ -299,7 +300,6 @@
               Solo con días pendientes
             </label>
             <button type="button" id="btnImprimirPendientes" style="width:auto;">🖨️ Imprimir / PDF</button>
-            <button type="button" id="btnArrastrarPendientes" style="width:auto;background:#8e44ad;">➡️ Trasladar al año siguiente</button>
           </div>
           <div id="pendientesContainer"></div>
         </section>
@@ -1497,32 +1497,6 @@
           Swal.fire("Error", `No se pudo generar: ${error.message}`, "error");
         }
       }
-      async function arrastrarPendientes() {
-        const anio = parseInt(document.getElementById("pendientesAnio").value, 10);
-        const result = await Swal.fire({
-          title: `Trasladar pendientes de ${anio}`,
-          html: `Se sumarán los días que a cada trabajador le quedan sin consumir en <strong>${anio}</strong> a su saldo de <strong>${anio + 1}</strong> en adelante.<br><br>Puedes repetirlo cuando quieras: siempre recalcula con los días que queden en ${anio}.`,
-          icon: "question",
-          showCancelButton: true,
-          confirmButtonText: "Sí, trasladar",
-          cancelButtonText: "Cancelar",
-          confirmButtonColor: "#8e44ad",
-        });
-        if (!result.isConfirmed) return;
-        try {
-          const res = await fetch("/api/arrastrar-vacaciones", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ anio }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.message);
-          Swal.fire("¡Hecho!", data.message, "success");
-          cargarPendientes();
-        } catch (error) {
-          Swal.fire("Error", `No se pudo trasladar: ${error.message}`, "error");
-        }
-      }
       async function cargarHorasMensuales() {
         const usuarioId = document.getElementById("horasUsuario").value;
         const anio = document.getElementById("horasAnio").value;
@@ -2655,9 +2629,6 @@ async function mostrarDiasRestantes() {
         document
           .getElementById("btnImprimirPendientes")
           .addEventListener("click", imprimirPendientes);
-        document
-          .getElementById("btnArrastrarPendientes")
-          .addEventListener("click", arrastrarPendientes);
         document
           .getElementById("btnImprimirDiario")
           .addEventListener("click", imprimirInformeDiario);
