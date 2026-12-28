@@ -805,19 +805,25 @@ app.get('/api/dias-pendientes-vacaciones', authenticateToken, async (req, res) =
         const trabajadores = [];
         for (const emp of empleados) {
             const total = await calcularBalance(emp.id, anio);
-            const { rows: vacs } = await db.query(
-                "SELECT fecha_inicio, fecha_fin FROM vacaciones WHERE usuario_id = $1 AND estado = 'aprobada' AND EXTRACT(YEAR FROM fecha_inicio) = $2",
-                [emp.id, anio]);
-            let cogidos = 0;
-            vacs.forEach(v => {
-                cogidos += calcularDiasLaborables(v.fecha_inicio.toISOString().split('T')[0], v.fecha_fin.toISOString().split('T')[0]);
-            });
+            const cogidos = await diasGastadosEnAnio(emp.id, anio);
+            // Desglose para diagnóstico: de dónde salen los días totales
+            const resComp = await db.query('SELECT COALESCE(SUM(dias), 0)::int AS total FROM ajustes_dias WHERE usuario_id = $1', [emp.id]);
+            const compensatorios = resComp.rows[0].total || 0;
+            let arrastrados = 0;
+            if (anio > ANIO_INICIO_VACACIONES) {
+                const sobrante = (await calcularBalance(emp.id, anio - 1)) - (await diasGastadosEnAnio(emp.id, anio - 1));
+                if (sobrante > 0) arrastrados = sobrante;
+            }
+            const anual = total - compensatorios - arrastrados; // días del propio año (prorrateados o no)
             const totalEntero = Math.floor(total); // sin decimales (13,5 -> 13)
             trabajadores.push({
                 nombre: emp.nombre,
                 total: totalEntero,
                 cogidos,
                 pendientes: totalEntero - cogidos,
+                anual: parseFloat(anual.toFixed(1)),
+                compensatorios,
+                arrastrados: parseFloat(arrastrados.toFixed(1)),
             });
         }
         res.json({ anio, trabajadores });

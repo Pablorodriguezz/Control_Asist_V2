@@ -1433,7 +1433,10 @@
             tdN.textContent = t.nombre;
             const tdT = document.createElement("td");
             tdT.style.textAlign = "center";
-            tdT.textContent = t.total;
+            const partes = [`${Math.floor(t.anual)} del año`];
+            if (t.compensatorios) partes.push(`${t.compensatorios} comp.`);
+            if (t.arrastrados) partes.push(`${Math.floor(t.arrastrados)} arrastrados`);
+            tdT.innerHTML = `${t.total}<br><span style="font-size:11px;color:#888;">${partes.join(" + ")}</span>`;
             const tdC = document.createElement("td");
             tdC.style.textAlign = "center";
             tdC.textContent = t.cogidos;
