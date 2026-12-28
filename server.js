@@ -788,11 +788,12 @@ app.get('/api/dias-pendientes-vacaciones', authenticateToken, async (req, res) =
             vacs.forEach(v => {
                 cogidos += calcularDiasLaborables(v.fecha_inicio.toISOString().split('T')[0], v.fecha_fin.toISOString().split('T')[0]);
             });
+            const totalEntero = Math.floor(total); // sin decimales (13,5 -> 13)
             trabajadores.push({
                 nombre: emp.nombre,
-                total: parseFloat(total.toFixed(1)),
+                total: totalEntero,
                 cogidos,
-                pendientes: parseFloat((total - cogidos).toFixed(1)),
+                pendientes: totalEntero - cogidos,
             });
         }
         res.json({ anio, trabajadores });
