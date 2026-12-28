@@ -12,6 +12,11 @@ const crypto = require('crypto');
 
 // En server.js, pégalo después de la línea de 'crypto'
 
+// Año en que se empezó a llevar el control de vacaciones. El arrastre automático
+// NO va más atrás de este año (antes no había datos; si no, acumularía 20 días por
+// cada año previo y daría totales absurdos).
+const ANIO_INICIO_VACACIONES = 2025;
+
 // Días laborables (L-V) ya cogidos (vacaciones aprobadas) en un año concreto
 const diasGastadosEnAnio = async (usuarioId, anio) => {
     const { rows } = await db.query(
@@ -53,9 +58,9 @@ const calcularBalance = async (usuarioId, anioActual) => {
 
     // Arrastre AUTOMÁTICO: los días que no se consumieron el año anterior se suman solos.
     // Se calcula el saldo del año anterior menos lo que se cogió; si sobra, se arrastra.
-    // La recursión se detiene en el año de contratación (o si no hay fecha, no se arrastra).
+    // Solo desde el año de inicio del control (no recurre a años previos sin datos).
     let arrastrados = 0;
-    if (anioContratacion && anioActual > anioContratacion) {
+    if (anioActual > ANIO_INICIO_VACACIONES) {
         const saldoAnterior = await calcularBalance(usuarioId, anioActual - 1);
         const gastadoAnterior = await diasGastadosEnAnio(usuarioId, anioActual - 1);
         const sobrante = saldoAnterior - gastadoAnterior;
@@ -1276,7 +1281,18 @@ app.get('/api/usuarios/:id/vacaciones-restantes', authenticateToken, async (req,
             diasGastados += calcularDiasLaborables(vac.fecha_inicio.toISOString().split('T')[0], vac.fecha_fin.toISOString().split('T')[0]);
         });
         const diasRestantes = diasTotales - diasGastados;
-        res.json({ diasTotales: parseFloat(diasTotales.toFixed(2)), diasGastados, diasRestantes: parseFloat(diasRestantes.toFixed(2)) });
+        // Cuántos de esos días vienen arrastrados de años anteriores (para mostrarlo)
+        let arrastrados = 0;
+        if (anioActual > ANIO_INICIO_VACACIONES) {
+            const sobrante = (await calcularBalance(id, anioActual - 1)) - (await diasGastadosEnAnio(id, anioActual - 1));
+            if (sobrante > 0) arrastrados = sobrante;
+        }
+        res.json({
+            diasTotales: parseFloat(diasTotales.toFixed(2)),
+            diasGastados,
+            diasRestantes: parseFloat(diasRestantes.toFixed(2)),
+            arrastrados: parseFloat(arrastrados.toFixed(2)),
+        });
     } catch (err) { res.status(500).json({ message: 'Error al calcular días restantes: ' + err.message }); }
 });
 

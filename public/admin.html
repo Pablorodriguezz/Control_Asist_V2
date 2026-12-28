@@ -2382,7 +2382,9 @@ async function mostrarDiasRestantes() {
         if (!res.ok) throw new Error(data.message);
         window.vacationData = data;
 
-        infoSpan.innerHTML = `Disponibles (laborables) ${anio}: <span style="color: green;">${Math.floor(data.diasRestantes)}</span> / ${Math.floor(data.diasTotales)} (Gastados: ${data.diasGastados})`;
+        const arr = Math.floor(data.arrastrados || 0);
+        const extra = arr > 0 ? ` · incluye ${arr} de años anteriores` : "";
+        infoSpan.innerHTML = `Disponibles (laborables) ${anio}: <span style="color: green;">${Math.floor(data.diasRestantes)}</span> / ${Math.floor(data.diasTotales)} (Gastados: ${data.diasGastados})${extra}`;
 
     } catch (error) {
         infoSpan.textContent = "Error al calcular días.";
