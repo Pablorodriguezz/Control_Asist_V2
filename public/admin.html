@@ -71,6 +71,11 @@
               >
             </li>
             <li>
+              <a href="#vacaciones-pendientes"
+                ><i class="bi bi-hourglass-split"></i> Vac. Pendientes</a
+              >
+            </li>
+            <li>
               <a href="#gestion-usuarios"
                 ><i class="bi bi-people-fill"></i> Gestión Usuarios</a
               >
@@ -278,6 +283,24 @@
             <button type="button" id="btnImprimirHoras" style="width:auto;">🖨️ Imprimir / PDF</button>
           </div>
           <div id="horasMensualesContainer"></div>
+        </section>
+        <hr />
+        <section id="vacaciones-pendientes">
+          <h2><i class="bi bi-hourglass-split"></i> Vacaciones pendientes por consumir</h2>
+          <p style="color:#555;margin:0 0 12px;">
+            Días de vacaciones que a cada trabajador le quedan sin coger. Los datos
+            de años anteriores no se pierden: cambia el año para consultarlos.
+          </p>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:15px;">
+            <label for="pendientesAnio" style="margin:0;">Año:</label>
+            <select id="pendientesAnio" style="width:auto;margin:0;"></select>
+            <label style="margin:0;display:flex;align-items:center;gap:6px;">
+              <input type="checkbox" id="pendientesSoloConDias" style="width:auto;margin:0;" checked />
+              Solo con días pendientes
+            </label>
+            <button type="button" id="btnImprimirPendientes" style="width:auto;">🖨️ Imprimir / PDF</button>
+          </div>
+          <div id="pendientesContainer"></div>
         </section>
         <hr />
         <section id="gestion-usuarios">
@@ -1375,6 +1398,102 @@
           cargarSinFichar();
         } catch (error) {
           Swal.fire("Error", `No se pudo quitar: ${error.message}`, "error");
+        }
+      }
+      async function obtenerPendientes() {
+        const anio = document.getElementById("pendientesAnio").value;
+        const soloConDias = document.getElementById("pendientesSoloConDias").checked;
+        const res = await fetch(`/api/dias-pendientes-vacaciones?anio=${anio}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("No se pudo cargar.");
+        const data = await res.json();
+        let lista = data.trabajadores;
+        if (soloConDias) lista = lista.filter((t) => t.pendientes > 0);
+        return { anio: data.anio, lista };
+      }
+      async function cargarPendientes() {
+        const cont = document.getElementById("pendientesContainer");
+        cont.innerHTML = "<p>Cargando...</p>";
+        try {
+          const { lista } = await obtenerPendientes();
+          if (lista.length === 0) {
+            cont.innerHTML =
+              '<p style="color:#27ae60;font-weight:bold;">✔ No quedan días pendientes.</p>';
+            return;
+          }
+          const tabla = document.createElement("table");
+          tabla.innerHTML =
+            '<thead><tr><th>Trabajador</th><th style="text-align:center;">Días totales</th><th style="text-align:center;">Cogidos</th><th style="text-align:center;">Pendientes</th></tr></thead>';
+          const tbody = document.createElement("tbody");
+          lista.forEach((t) => {
+            const tr = document.createElement("tr");
+            const tdN = document.createElement("td");
+            tdN.textContent = t.nombre;
+            const tdT = document.createElement("td");
+            tdT.style.textAlign = "center";
+            tdT.textContent = t.total;
+            const tdC = document.createElement("td");
+            tdC.style.textAlign = "center";
+            tdC.textContent = t.cogidos;
+            const tdP = document.createElement("td");
+            tdP.style.cssText = `text-align:center;font-weight:bold;color:${t.pendientes > 0 ? "#c0392b" : "#333"};`;
+            tdP.textContent = t.pendientes;
+            tr.append(tdN, tdT, tdC, tdP);
+            tbody.appendChild(tr);
+          });
+          tabla.appendChild(tbody);
+          const wrap = document.createElement("div");
+          wrap.className = "table-container";
+          wrap.appendChild(tabla);
+          cont.innerHTML = "";
+          cont.appendChild(wrap);
+        } catch (error) {
+          cont.innerHTML = `<p style="color:#c0392b;">Error: ${error.message}</p>`;
+        }
+      }
+      async function imprimirPendientes() {
+        const esc = (s) =>
+          String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+        try {
+          const { anio, lista } = await obtenerPendientes();
+          if (lista.length === 0) {
+            Swal.fire("Sin pendientes", "No hay días pendientes que imprimir.", "info");
+            return;
+          }
+          const filas = lista
+            .map((t) => `<tr><td>${esc(t.nombre)}</td><td class="c">${t.total}</td><td class="c">${t.cogidos}</td><td class="c">${t.pendientes}</td></tr>`)
+            .join("");
+          const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
+            <title>Vacaciones pendientes ${anio}</title>
+            <style>
+              body{font-family:Arial,Helvetica,sans-serif;margin:30px;color:#111;}
+              h1{font-size:20px;margin:0 0 2px;}
+              .sub{color:#555;margin:0 0 20px;font-size:13px;}
+              table{width:100%;border-collapse:collapse;font-size:14px;}
+              th,td{border:1px solid #999;padding:7px 10px;text-align:left;}
+              th{background:#333;color:#fff;}
+              td.c{text-align:center;}
+              tr:nth-child(even) td{background:#fafafa;}
+              @media print{ .noprint{display:none !important;} }
+            </style></head><body>
+            <h1>Vacaciones pendientes por consumir</h1>
+            <p class="sub">Hostel Cleaning · Año ${anio}</p>
+            <table>
+              <thead><tr><th>Trabajador</th><th class="c">Días totales</th><th class="c">Cogidos</th><th class="c">Pendientes</th></tr></thead>
+              <tbody>${filas}</tbody>
+            </table>
+            <button class="noprint" onclick="window.print()" style="display:block;margin:24px 0 0;padding:12px 24px;font-size:16px;cursor:pointer;">🖨️ Imprimir</button>
+            </body></html>`;
+          const win = window.open("", "_blank");
+          if (!win) {
+            Swal.fire("Atención", "Permite las ventanas emergentes para imprimir.", "warning");
+            return;
+          }
+          win.document.write(html);
+          win.document.close();
+        } catch (error) {
+          Swal.fire("Error", `No se pudo generar: ${error.message}`, "error");
         }
       }
       async function cargarHorasMensuales() {
@@ -2493,6 +2612,21 @@ async function mostrarDiasRestantes() {
         document
           .getElementById("btnImprimirHoras")
           .addEventListener("click", imprimirHorasMensuales);
+        const pendAnioSel = document.getElementById("pendientesAnio");
+        for (let y = hoy.getFullYear(); y >= hoy.getFullYear() - 3; y--) {
+          const o = document.createElement("option");
+          o.value = y;
+          o.textContent = y;
+          pendAnioSel.appendChild(o);
+        }
+        cargarPendientes();
+        pendAnioSel.addEventListener("change", cargarPendientes);
+        document
+          .getElementById("pendientesSoloConDias")
+          .addEventListener("change", cargarPendientes);
+        document
+          .getElementById("btnImprimirPendientes")
+          .addEventListener("click", imprimirPendientes);
         document
           .getElementById("btnImprimirDiario")
           .addEventListener("click", imprimirInformeDiario);

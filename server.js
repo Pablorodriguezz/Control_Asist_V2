@@ -762,6 +762,37 @@ app.get('/api/horas-mensuales', authenticateToken, async (req, res) => {
     }
 });
 
+// Resumen de días de vacaciones pendientes por consumir (por trabajador, de un año)
+app.get('/api/dias-pendientes-vacaciones', authenticateToken, async (req, res) => {
+    if (req.user.rol !== 'admin') return res.status(403).json({ message: 'Acceso denegado.' });
+    const anio = parseInt(req.query.anio, 10) || new Date().getFullYear();
+    try {
+        const { rows: empleados } = await db.query(
+            "SELECT id, nombre FROM usuarios WHERE rol = 'empleado' ORDER BY nombre");
+        const trabajadores = [];
+        for (const emp of empleados) {
+            const total = await calcularBalance(emp.id, anio);
+            const { rows: vacs } = await db.query(
+                "SELECT fecha_inicio, fecha_fin FROM vacaciones WHERE usuario_id = $1 AND estado = 'aprobada' AND EXTRACT(YEAR FROM fecha_inicio) = $2",
+                [emp.id, anio]);
+            let cogidos = 0;
+            vacs.forEach(v => {
+                cogidos += calcularDiasLaborables(v.fecha_inicio.toISOString().split('T')[0], v.fecha_fin.toISOString().split('T')[0]);
+            });
+            trabajadores.push({
+                nombre: emp.nombre,
+                total: parseFloat(total.toFixed(1)),
+                cogidos,
+                pendientes: parseFloat((total - cogidos).toFixed(1)),
+            });
+        }
+        res.json({ anio, trabajadores });
+    } catch (err) {
+        console.error("Error en días pendientes:", err);
+        res.status(500).json({ message: 'Error al calcular los días pendientes.' });
+    }
+});
+
 
 // REEMPLAZA TAMBIÉN LA RUTA DE EXPORTACIÓN CON LA MISMA LÓGICA MEJORADA
 app.get('/api/exportar-csv', authenticateToken, async (req, res) => {
